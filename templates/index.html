@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SOC AI - Incoming Stream & Mistral Analysis</title>
+    <style>
+        body { font-family: monospace; background: #111; color: #eee; padding: 20px; max-width: 1100px; margin: auto; }
+        button { padding: 10px 16px; font-family: monospace; font-size: 14px; cursor: pointer; background: #222; color: #fff; border: 1px solid #555; }
+        button:hover { background: #333; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .box { border: 1px solid #333; padding: 15px; background: #181818; height: 70vh; overflow-y: auto; }
+        .item { border-bottom: 1px solid #2a2a2a; padding: 10px 0; font-size: 13px; }
+        .danger { color: #ff5555; }
+        .ok { color: #50fa7b; }
+        .muted { color: #888; }
+    </style>
+</head>
+<body>
+
+    <h2>AI SOC ANALYZER — Incoming Feed & Mistral 7B Responses</h2>
+    <button id="toggleBtn" onclick="toggleStream()">Start Automated Collection</button>
+    <span id="status" class="muted" style="margin-left: 15px;">Paused</span>
+
+    <div class="grid">
+        <div class="box">
+            <h3>1. Incoming Logs (Raw Feed)</h3>
+            <div id="incomingLogs"></div>
+        </div>
+        <div class="box">
+            <h3>2. Mistral 7B Diagnostic</h3>
+            <div id="mistralOutput"></div>
+        </div>
+    </div>
+
+    <script>
+        let running = false;
+        let feedLogs = [];
+        let index = 0;
+
+        async function toggleStream() {
+            const btn = document.getElementById('toggleBtn');
+            const status = document.getElementById('status');
+
+            if (running) {
+                running = false;
+                btn.textContent = "Start Automated Collection";
+                status.textContent = "Paused";
+                return;
+            }
+
+            if (feedLogs.length === 0) {
+                const res = await fetch('/api/logs/feed');
+                const data = await res.json();
+                if (!res.ok) { status.textContent = "Error: " + data.message; return; }
+                feedLogs = data.logs;
+            }
+
+            running = true;
+            btn.textContent = "Stop Feed";
+            status.textContent = "Collecting...";
+            processNextLog();
+        }
+
+        async function processNextLog() {
+            if (!running) return;
+
+            const log = feedLogs[index % feedLogs.length];
+            index++;
+
+            const incomingDiv = document.getElementById('incomingLogs');
+            const outputDiv = document.getElementById('mistralOutput');
+
+            incomingDiv.innerHTML = `<div class="item">
+                <div class="muted">[${log.event_type}] IP: ${log.ip_source}</div>
+                <div>${log.message}</div>
+            </div>` + incomingDiv.innerHTML;
+
+            try {
+                const res = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(log)
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    const v = data.analysis;
+                    const cls = v.is_threat ? 'danger' : 'ok';
+                    outputDiv.innerHTML = `<div class="item">
+                        <div class="${cls}"><strong>[${v.threat_level}] ${v.threat_type}</strong></div>
+                        <div>${v.summary}</div>
+                    </div>` + outputDiv.innerHTML;
+                } else { 
+                    outputDiv.innerHTML = `<div class="item danger">Error: ${data.message}</div>` + outputDiv.innerHTML;
+                }
+            } catch (e) {
+                outputDiv.innerHTML = `<div class="item danger">API Network Error</div>` + outputDiv.innerHTML;
+            }
+
+            if (running) setTimeout(processNextLog, 500);
+        }
+    </script>
+</body>
+</html>
