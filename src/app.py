@@ -19,6 +19,7 @@ RAW_LOGS_PATH = Path(__file__).resolve().parent.parent / "data" / "raw_logs.json
 
 @app.route("/")
 def index():
+    print("hello",flush=True)
     return render_template("index.html")
 
 
