@@ -11,7 +11,8 @@ class Config:
 
     # Ollama / LLM
     OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-    MODEL_NAME = os.getenv("MODEL_NAME", "mistral")
+    MODEL_NAME = os.getenv("MODEL_NAME", "mistral:7b")
+
 
     # ChromaDB
     CHROMADB_HOST = os.getenv("CHROMADB_HOST", "localhost")

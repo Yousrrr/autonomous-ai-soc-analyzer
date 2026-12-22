@@ -4,7 +4,7 @@ from pathlib import Path
 from flask import Flask, render_template, request, jsonify
 from pydantic import ValidationError
 
-ROOT_DIR = Path(__file__).resolve().parent
+ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
