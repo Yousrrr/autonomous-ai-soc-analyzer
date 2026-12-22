@@ -2,19 +2,26 @@ import json
 import sys
 from pathlib import Path
 from flask import Flask, render_template, request, jsonify
+from pydantic import ValidationError
 
-sys.path.append(str(Path(__file__).resolve().parent.parent))
+ROOT_DIR = Path(__file__).resolve().parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
-from src.ingestion import LogEntry, parse_log_raw
+from src.ingestion import parse_log_raw
 from src.database import SOCDatabase as LogDatabase
 from src.analyzer import ThreatAnalyzer
 
-app = Flask(__name__, template_folder="../templates", static_folder="../static")
+app = Flask(
+    __name__,
+    template_folder=str(ROOT_DIR / "templates"),
+    static_folder=str(ROOT_DIR / "static"),
+)
 
 db = LogDatabase()
-analyzer = ThreatAnalyzer(db=db, model_name="mistral:7b")
+analyzer = ThreatAnalyzer(db=db)
 
-RAW_LOGS_PATH = Path(__file__).resolve().parent.parent / "data" / "raw_logs.json"
+RAW_LOGS_PATH = ROOT_DIR / "data" / "raw_logs.json"
 
 
 @app.route("/")
@@ -36,9 +43,9 @@ def get_raw_feed():
 
 @app.route("/api/analyze", methods=["POST"])
 def analyze_log():
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
-    if not data:
+    if not isinstance(data, dict):
         return jsonify({"status": "error", "message": "Format JSON invalide"}), 400
     try:
         validated_log = parse_log_raw(data)
@@ -48,10 +55,10 @@ def analyze_log():
         return jsonify({
             "status": "success",
             "log": validated_log.model_dump(),
-            "analysis": verdict
+            "analysis": verdict,
         }), 200
 
-    except ValueError as ve:
+    except ValidationError as ve:
         return jsonify({"status": "validation_error", "message": str(ve)}), 422
     except Exception as e:
         return jsonify({"status": "server_error", "message": f"Erreur interne: {str(e)}"}), 500
@@ -66,7 +73,7 @@ def get_recent_logs():
             for doc, meta in zip(results["documents"], results["metadatas"]):
                 logs.append({
                     "document": doc,
-                    "metadata": meta
+                    "metadata": meta,
                 })
         return jsonify({"status": "success", "count": len(logs), "logs": logs}), 200
     except Exception as e:
