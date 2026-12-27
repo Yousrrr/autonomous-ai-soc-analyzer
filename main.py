@@ -16,11 +16,11 @@ def run_soc():
     db = SOCDatabase()
     analyzer = ThreatAnalyzer(db=db)
 
-    log_file_path = ROOT_DIR / "data" / "raw_logs.json"
+    log_file_path = ROOT_DIR / "data" / "OpenSSH_2k.log"
     print(f"[1/3] Ingestion des logs depuis {log_file_path}...")
 
     try:
-        logs = load_raw_logs(str(log_file_path))
+        logs = list(load_raw_logs(str(log_file_path)))
     except FileNotFoundError:
         print(f"[ERREUR] Crée le fichier {log_file_path} avec des logs de test avant de lancer.")
         return

@@ -5,10 +5,12 @@ from flask import Flask, render_template, request, jsonify
 from pydantic import ValidationError
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from src.ingestion import parse_log_raw
+from src.ingestion import parse_log_raw, load_raw_logs
 from src.database import SOCDatabase as LogDatabase
 from src.analyzer import ThreatAnalyzer
 
@@ -22,6 +24,7 @@ db = LogDatabase()
 analyzer = ThreatAnalyzer(db=db)
 
 RAW_LOGS_PATH = ROOT_DIR / "data" / "raw_logs.json"
+OPENSSH_LOG_PATH = ROOT_DIR / "data" / "OpenSSH_2k.log"
 
 
 @app.route("/")
@@ -30,12 +33,18 @@ def index():
 
 
 @app.route("/api/logs/feed", methods=["GET"])
+@app.route("/api/logs/feed", methods=["GET"])
 def get_raw_feed():
     try:
-        if not RAW_LOGS_PATH.exists():
-            return jsonify({"status": "error", "message": "raw_logs.json introuvable"}), 404
-        with open(RAW_LOGS_PATH, "r", encoding="utf-8") as f:
-            logs = json.load(f)
+        if not OPENSSH_LOG_PATH.exists():
+            return jsonify({"status": "error", "message": "OpenSSH_2k.log introuvable"}), 404
+
+        logs = []
+        for entry in load_raw_logs(str(OPENSSH_LOG_PATH)):
+            logs.append(entry.model_dump())
+            if len(logs) >= 200:
+                break
+
         return jsonify({"status": "success", "logs": logs}), 200
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
